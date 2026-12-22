@@ -1,0 +1,2 @@
+export {Scene,WebGLRenderer,PerspectiveCamera,Mesh,MeshStandardMaterial,MeshLambertMaterial,MeshBasicMaterial,Group,Color,Fog,BoxGeometry,SphereGeometry,CylinderGeometry,TorusGeometry,PlaneGeometry,IcosahedronGeometry,BufferGeometry,Float32BufferAttribute,CanvasTexture,RepeatWrapping,SRGBColorSpace,HemisphereLight,DirectionalLight,PCFSoftShadowMap,Matrix4,Vector3,Euler,Quaternion,InstancedMesh,DoubleSide,Shape,ExtrudeGeometry,MathUtils} from 'three';
+export {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
