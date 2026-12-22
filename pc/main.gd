@@ -6,6 +6,7 @@ const START = Vector2(5.8,64)
 var save_path = "user://campaign.cfg"
 const HOT = Color("ff822f")
 const MINT = Color("47ffbc")
+var shift = preload("res://shift.gd").new()
 var city = preload("res://city.gd").new()
 var sound = preload("res://audio.gd").new()
 var camera = Camera3D.new()
@@ -49,7 +50,7 @@ var testing = false
 var save_ok = true
 
 func fresh():
-	return {"chapter":0,"money":50000,"car":0,"owned":[0],"choices":[],"ending":-1,"side":0,"stars":0,"slot":{},"sound":true,"low":false}
+	return {"dispatch":shift.Book.fresh(),"chapter":0,"money":50000,"car":0,"owned":[0],"choices":[],"ending":-1,"side":0,"stars":0,"slot":{},"sound":true,"low":false}
 
 func _ready():
 	testing = "--verify" in OS.get_cmdline_user_args()
@@ -57,7 +58,7 @@ func _ready():
 	data = fresh()
 	if not testing: read_save()
 	add_child(city)
-	city.build()
+	city.build(shift.book)
 	add_child(sound)
 	sound.enabled = data.sound
 	add_child(camera)
@@ -66,8 +67,10 @@ func _ready():
 	camera.near = 0.055
 	var raw = JSON.parse_string(FileAccess.get_file_as_string("res://assets/vehicles.json"))
 	for i in raw.size(): models.append(city.vehicle(raw[i],i))
+	models.append(city.delivery_van())
 	for i in 8: clients.append(city.customer(i))
 	make_guidance()
+	shift.setup(self)
 	add_child(client_light)
 	client_light.light_color=Color("ffdfba")
 	client_light.omni_range=3.5
@@ -86,7 +89,7 @@ func read_save():
 		var cfg = ConfigFile.new()
 		if cfg.load(f)!=OK: continue
 		var payload = cfg.get_value("radio","state",{})
-		if typeof(payload)==TYPE_DICTIONARY and payload.get("chapter",-1) in range(13) and payload.get("car",-1) in range(3):
+		if typeof(payload)==TYPE_DICTIONARY and payload.get("chapter",-1) in range(13) and payload.get("car",-1) in range(4):
 			data.merge(payload,true)
 			return
 
@@ -117,6 +120,7 @@ func quality():
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if low else Viewport.MSAA_2X
 
 func home():
+	if shift.running:shift.leave()
 	change("home")
 	notice_time = 0
 	job = []
@@ -199,6 +203,7 @@ func stop_id():
 	return job[2][stage]
 
 func target():
+	if shift.running:return shift.book.target(shift.book.current())
 	return D.POINTS[stop_id()]
 
 func arrived():
@@ -303,6 +308,14 @@ func say(line):
 	notice_time=2.1
 
 func buy(i):
+	shift.book.s=data.dispatch
+	if data.dispatch.queue.size()>shift.book.capacity(i):
+		say("Идэвхтэй захиалга багтахгүй байна")
+		return
+	for o in data.dispatch.queue:
+		if o.type=="Бөөн ачаа" and i!=3:
+			say("Эхлээд бөөн ачаагаа хүргэнэ үү")
+			return
 	if i not in data.owned:
 		if data.money<D.PRICES[i]:
 			say("Үлдэгдэл хүрэлцэхгүй байна")
@@ -316,6 +329,7 @@ func buy(i):
 
 func act(id):
 	sound.cue(7)
+	if shift.action(id):return
 	match id:
 		"home": home()
 		"story": launch()
@@ -341,6 +355,10 @@ func act(id):
 		"confirm":
 			var old = data
 			data=fresh()
+			data.dispatch=old.dispatch
+			data.money=old.money
+			data.car=old.car
+			data.owned=old.owned
 			data.sound=old.sound
 			data.low=old.low
 			pos=START
@@ -381,7 +399,8 @@ func fullscreen():
 	win.mode=Window.MODE_WINDOWED if win.mode==Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
 
 func _notification(what):
-	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and mode=="drive" and is_instance_valid(hud):
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and shift.running:shift.save()
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and mode in ["drive","walk","counter"] and is_instance_valid(hud):
 		change("pause")
 
 func _input(event):
@@ -394,6 +413,7 @@ func _input(event):
 	if not (event is InputEventKey and event.pressed and not event.echo): return
 	var k = event.physical_keycode
 	if k==KEY_F11: fullscreen()
+	if shift.running and shift.key(k):return
 	if k==KEY_ESCAPE:
 		match mode:
 			"drive": change("pause")
@@ -421,28 +441,32 @@ func down(a,b):
 	return int(Input.is_physical_key_pressed(a) or Input.is_physical_key_pressed(b))
 
 func _physics_process(dt):
+	if shift.running:shift.tick(dt)
 	if mode!="drive": return
 	var throttle = down(KEY_W,KEY_UP)-down(KEY_S,KEY_DOWN)
 	steer=down(KEY_D,KEY_RIGHT)-down(KEY_A,KEY_LEFT)
 	var brake = Input.is_physical_key_pressed(KEY_SPACE)
-	if not job.is_empty(): clock=maxf(0,clock-dt)
+	if not shift.running and not job.is_empty(): clock=maxf(0,clock-dt)
 	if arrived(): speed=0
 	else:
-		var motion = Nav.drive(pos,speed,yaw,throttle,steer,brake,dt,active_car,sky==2)
+		var motion = Nav.drive(pos,speed,yaw,throttle,steer,brake,dt,active_car,sky==2,1800 if shift.running else 300)
+		if shift.running:shift.book.s.km+=pos.distance_to(motion[0])/1000
 		pos=motion[0]
 		speed=motion[1]
 		yaw=motion[2]
 	collision_delay-=dt
-	if city.move_cars(dt,pos) and collision_delay<=0 and abs(speed)>2:
+	if city.move_cars(dt,pos,shift.running) and collision_delay<=0 and abs(speed)>2:
 		collision_delay=2
 		speed*=0.28
 		hits+=1
+		if shift.running:shift.crashed()
 		clock=maxf(0,clock-4)
 		sound.cue(-1)
 		say("Мөргөлдсөн  /  −4 сек" if not job.is_empty() else "Мөргөлдсөн")
 	update_guide()
 
 func _process(dt):
+	city.outer.track(pos,shift.running)
 	timer+=dt
 	notice_time-=dt
 	if mode=="tune": tune_time+=dt
@@ -451,18 +475,25 @@ func _process(dt):
 	hud.queue_redraw()
 
 func show_car(dt):
+	if shift.running and mode=="handover":
+		shift.hand_view(dt)
+		return
+	shift.parcel.visible=false
+	if shift.running and mode in ["walk","counter"]:
+		shift.walk_view()
+		return
 	client_light.visible=mode=="talk"
 	var menu = mode in ["home","garage","reset"] or (mode in ["settings","help"] and previous=="home")
-	for i in 3: models[i].visible=i==active_car
+	for i in models.size(): models[i].visible=i==active_car
 	var car = models[active_car]
 	var p = Vector3(pos.x,0,pos.y)
 	car.position=p
 	car.rotation.y=-yaw
-	var lean = -steer*minf(abs(speed)*0.02,0.18) if active_car!=2 and not menu else 0.0
+	var lean = -steer*minf(abs(speed)*0.02,0.18) if active_car<2 and not menu else 0.0
 	car.rotation.z=lerp(car.rotation.z,lean,minf(1,dt*8))
 	var dir=Vector3(sin(yaw),0,-cos(yaw))
 	if menu:
-		var r = 7.9 if active_car==2 else 5.25
+		var r = [5.25,5.25,7.9,10.5][active_car]
 		var a = 0.79+sin(timer*0.24)*0.07 if mode!="garage" else timer*0.23
 		camera.position=p+Vector3(sin(a)*r,1.46,cos(a)*r)
 		camera.fov=42
@@ -478,13 +509,13 @@ func show_car(dt):
 		actor.rotation.y=atan2(face.x,face.z)+0.06*sin(timer*2)
 	elif mode in ["intro","receipt","decision","answer","final","ending","tune"]:
 		var angle = yaw+0.85+sin(timer*0.34)*0.14
-		var radius = 8 if active_car==2 else 5.3
+		var radius = [5.3,5.3,8.0,10.5][active_car]
 		camera.position=p+Vector3(-sin(angle)*radius,2.28,cos(angle)*radius)
 		camera.fov=46
 		camera.look_at(p+Vector3.UP*0.61)
 	else:
-		var r = [5.85,8.1,3.85][view]+(1.9 if active_car==2 else 0.0)
-		var height = [3.56,6.35,2.74][view]+(0.7 if active_car==2 else 0.0)
+		var r = [5.85,8.1,3.85][view]+[0,0,1.9,3.6][active_car]
+		var height = [3.56,6.35,2.74][view]+[0,0,0.7,2.0][active_car]
 		camera.position=p-dir*r+Vector3.UP*height
 		camera.fov=61+abs(speed)*0.37
 		camera.look_at(p+dir*5.5+Vector3.UP*0.87)
@@ -524,15 +555,18 @@ func update_guide():
 		return
 	path_mat.albedo_color=HOT if stage==0 else MINT
 	var t = target()
-	var speaker = job[7][stage].get_slice(":",0)
-	client_id={"Бариста":0,"Саруул":1,"Архивч Дулмаа":2,"Дулмаа":2,"Бат":7,"Дорж":4,"Оюунаа":5,"Алтан":2,"Продюсер":6}.get(speaker,stop_id()%8)
-	var person = clients[client_id]
-	var diff = Vector2(Nav.snap(t.x),Nav.snap(t.y))-t
-	if abs(diff.x)<abs(diff.y): face=Vector3(sign(diff.x),0,0)
-	else: face=Vector3(0,0,sign(diff.y))
-	person.position=Vector3(t.x,0.21,t.y)-face*4.8
-	person.rotation.y=atan2(face.x,face.z)
-	person.visible=true
+	if shift.running:
+		shift.location(t)
+	else:
+		var speaker = job[7][stage].get_slice(":",0)
+		client_id={"Бариста":0,"Саруул":1,"Архивч Дулмаа":2,"Дулмаа":2,"Бат":7,"Дорж":4,"Оюунаа":5,"Алтан":2,"Продюсер":6}.get(speaker,stop_id()%8)
+		var person = clients[client_id]
+		var diff = Vector2(Nav.snap(t.x),Nav.snap(t.y))-t
+		if abs(diff.x)<abs(diff.y): face=Vector3(sign(diff.x),0,0)
+		else: face=Vector3(0,0,sign(diff.y))
+		person.position=Vector3(t.x,0.21,t.y)-face*4.8
+		person.rotation.y=atan2(face.x,face.z)
+		person.visible=true
 	beacon.position=Vector3(t.x,0.11,t.y)
 	beacon.get_child(1).position.y=4.5+sin(timer*3)*0.38
 	nav=Nav.path(pos,t)

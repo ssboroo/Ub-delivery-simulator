@@ -1,5 +1,6 @@
 extends Control
 
+const B=preload("res://dispatch.gd")
 const D=preload("res://story.gd")
 const FACE=preload("res://assets/Body.ttf")
 const DISPLAY=preload("res://assets/Title.ttf")
@@ -79,7 +80,9 @@ func chip(x,y,w,s,color=WHITE):
 func _draw():
 	if not g:return
 	buttons.clear()
-	if g.mode=="drive":
+	if g.shift.running and g.mode not in ["settings","help"]:
+		sim_screen()
+	elif g.mode=="drive":
 		if g.sky==2: rain()
 		driving()
 	elif g.mode in ["home","garage"]:
@@ -100,11 +103,12 @@ func menu():
 	if g.mode=="garage":
 		text("Гараж",67,191,54)
 		text("Хүргэлтээр олсон мөнгөөрөө унаа аваарай.",70,229,16,SOFT)
-		for i in 3:
-			var s = "%d км/ц"%[58,86,108][i]
+		for i in 4:
+			var s = "%d км/ц"%[58,86,108,90][i]
 			var price = "Сонгосон" if i==g.data.car else "Унах" if i in g.data.owned else money(D.PRICES[i])
-			button("car"+str(i),D.RIDES[i]+"  •  "+s,70,275+75*i,440,61,price)
-		button("home","Үндсэн цэс",70,525,440)
+			button("car"+str(i),D.RIDES[i]+"  •  "+s,70,253+65*i,475,56,price)
+		text("Фургоноор бөөн ачааны захиалга нээгдэнэ.",72,544,16,GOLD)
+		button("home","Үндсэн цэс",70,573,475)
 		return
 	draw_set_transform(Vector2(78,128),0,Vector2.ONE)
 	text("UB",147,87,105,WHITE,-1,HORIZONTAL_ALIGNMENT_LEFT,DISPLAY)
@@ -113,12 +117,14 @@ func menu():
 	text("DELIVERY",-7,157,68,HOT,-1,HORIZONTAL_ALIGNMENT_LEFT,DISPLAY)
 	draw_set_transform(Vector2.ZERO)
 	draw_line(Vector2(75,318),Vector2(124,318),HOT,3)
-	text("Х О Т Ы Н    Д У У",142,325,20)
+	text("S I M U L A T O R",142,325,20)
 	draw_line(Vector2(352,318),Vector2(484,318),HOT,3)
 	var ch=g.data.chapter
-	var label="Түүхийг эхлүүлэх" if ch==0 and g.data.slot.is_empty() else "Үргэлжлүүлэх" if ch<12 else "Төгсгөл"
-	button("story",label,72,366,400,56,("%02d / 12"%min(12,ch+1)))
-	button("roam","Чөлөөт аялал",72,432,400,49,"30 захиалга")
+
+	var s=g.data.dispatch
+	button("sim","Хүргэлт эхлүүлэх" if s.queue.is_empty() else "Хүргэлтээ үргэлжлүүлэх",72,350,400,63,"Ээлж %d"%s.shift,18)
+	button("story","Хотын дуу",72,424,194,54,("%02d/12"%min(12,ch+1)),15)
+	button("roam","Чөлөөт аялал",278,424,194,54,"",15)
 	button("garage","Гараж",72,491,400,49,D.RIDES[g.data.car])
 	button("settings","Тохиргоо",72,550,194,46,"",16)
 	button("help","Заавар",278,550,194,46,"",16)
@@ -127,7 +133,7 @@ func menu():
 		button("exit","Гарах",278,606,194,42,"",15)
 	else: button("exit","Гарах",72,606,400,42,"",15)
 	text("Сум  /  Enter     •     F11  Бүтэн дэлгэц",74,691,14,SOFT)
-	text("UB  /  88.3   FM",998,677,18,WHITE,208,HORIZONTAL_ALIGNMENT_RIGHT,DISPLAY)
+	text("UB  /  SIM  2.0",998,677,18,WHITE,208,HORIZONTAL_ALIGNMENT_RIGHT,DISPLAY)
 	for i in 27:
 		var h=4+abs(sin(g.timer*2+i*0.76))*13
 		draw_rect(Rect2(1046+6*i,648-h,3,h),HOT)
@@ -156,13 +162,13 @@ func dialogs():
 			for i in rows.size():
 				text(rows[i][0],350,221+39*i,17,HOT)
 				text(rows[i][1],523,221+39*i,17)
-			paragraph("Улбар шар сумыг дагаж ачаагаа ав. Ногоон сум дараагийн цэгийг заана. Тойрогт ороход унаа зогсоно. Мөргөлдвөл 4 секунд хасагдана. Хоцорсон ч түүх үргэлжилнэ.",347,470,578,16,SOFT)
+			paragraph("Q • Захиалга ба бизнес. Tab • Чиглэл солих. E дарж буугаад WASD-аар лангуу эсвэл хүлээн авагч руу алх. Нэр, дугаарыг тааруулж E дар. F дарвал унаандаа буцна. Хоцорсон хүргэлт цуцлагдана.",347,470,578,16,SOFT)
 			button("back","Буцах",345,570,590)
 		"reset":
 			title("Шинээр эхлэх үү?")
-			paragraph("Одоогийн хадгалалт, мөнгө, худалдаж авсан унаа болон сонголтууд арилна.",348,259,556,21)
+			paragraph("«Хотын дуу» түүхийн явц, сонголтыг шинээр эхлүүлнэ. Хүргэлтийн ахиц, мөнгө, унаа хэвээр үлдэнэ.",348,259,556,21)
 			button("home","Одоогийн түүхээ хадгалах",345,432,590)
-			button("confirm","Бүгдийг шинээр эхлэх",345,504,590)
+			button("confirm","Түүхийг шинээр эхлэх",345,504,590)
 		"orders":
 			title("Захиалга сонгох","ЧӨЛӨӨТ АЯЛАЛ   /   "+money(g.data.money))
 			for i in 3:
@@ -301,13 +307,19 @@ func driving():
 	if not g.save_ok: text("Ахиц хадгалагдсангүй",34,208,14,HOT)
 
 func mapbox(center,width,full):
-	var scale_=width/(740.0 if full else 245.0)
+	var wide=g.shift.running
+	var edge=1800 if wide else 300
+	var scale_=width/((3830.0 if wide else 740.0) if full else 245.0)
 	var origin=center if full else center-g.pos*scale_
 	var bounds=Rect2(center-Vector2.ONE*width/2,Vector2.ONE*width)
 	panel(bounds.position.x-5,bounds.position.y-5,width+10,width+10,INK,11,true)
 	draw_rect(bounds,Color("14243b"))
-	for n in range(-300,301,100):
-		for r in [Rect2(n-9,-309,18,618),Rect2(-309,n-9,618,18)]:
+	if wide and full:
+		for i in 9:
+			var base=center+scale_*Vector2(1200*(i%3-1),1200*(floori(i/3.0)-1))
+			draw_rect(Rect2(base-Vector2.ONE*600*scale_,Vector2.ONE*1200*scale_),Color("1e4142" if i%2 else "1e2b45"))
+	for n in range(-edge,edge+1,100):
+		for r in [Rect2(n-9,-edge-9,18,2*edge+18),Rect2(-edge-9,n-9,2*edge+18,18)]:
 			var clipped=bounds.intersection(Rect2(origin+r.position*scale_,r.size*scale_))
 			if clipped.has_area(): draw_rect(clipped,Color("3f5671"))
 	var tint=HOT if g.stage==0 else MINT
@@ -326,7 +338,22 @@ func mapbox(center,width,full):
 						cut=minf(cut,((bounds.end[j] if diff[j]>0 else bounds.position[j])-a[j])/diff[j])
 				b=a+diff*cut
 		if length_>0: draw_line(a,b,tint,5,true)
-	for i in D.POINTS.size():
+	if wide:
+		var b = g.shift.book
+		if full:
+			for i in 9:
+				var base=center+scale_*Vector2(1200*(i%3-1),1200*(floori(i/3.0)-1))
+				panel(base.x-84,base.y-49,168,26,INK,6)
+				text(B.ZONES[i],base.x-84,base.y-31,14,MINT if i in b.s.zones else WHITE,168,HORIZONTAL_ALIGNMENT_CENTER)
+		for site in b.stores:
+			var at=origin+site.p*scale_
+			if bounds.has_point(at):draw_rect(Rect2(at-Vector2.ONE*3,Vector2.ONE*6),GOLD)
+		for o in b.s.queue:
+			var at=origin+b.target(o)*scale_
+			if bounds.has_point(at):
+				draw_circle(at,9,WHITE)
+				draw_circle(at,6,HOT if not o.picked else MINT)
+	for i in (0 if wide else D.POINTS.size()):
 		var v=origin+D.POINTS[i]*scale_
 		if not bounds.has_point(v):continue
 		var goal=not g.job.is_empty() and i==g.stop_id()
@@ -341,3 +368,184 @@ func mapbox(center,width,full):
 		triangle.append(p+vertex.rotated(g.yaw))
 	draw_colored_polygon(triangle,WHITE)
 	if not full:text("N",143,472,14,SOFT)
+
+func fmt_time(value):
+	var secs=maxi(0,ceili(value))
+	return "%02d:%02d"%[int(secs/60.0),secs%60]
+
+func meters(d):
+	return "%d м"%roundi(d) if d<1000 else "%.2f км"%(d/1000.0)
+
+func sim_screen():
+	var shift=g.shift
+	var book=shift.book
+	var s=book.s
+	var o=book.current()
+	if g.mode=="handover":
+		chip(320,68,640,B.NAMES[shift.book.report.order.person]+"  •  Бараагаа авлаа. Баярлалаа!",MINT)
+		return
+	if g.mode in ["drive","walk"]:
+		if g.sky==2:rain()
+		if not o.is_empty():
+			var shop=book.stores[o.store]
+			var dest=book.homes[o.dest]
+			var tint=MINT if o.picked else HOT
+			var name_=B.NAMES[o.person] if o.picked else shop.name
+			panel(26,24,384,151,INK,17,true)
+			text("ХҮРГЭХ" if o.picked else "АЧАА АВАХ",48,56,14,tint)
+			text("№%d"%o.code,175,56,15,SOFT)
+			text(fmt_time(o.left),274,59,21,Color("ff6952") if o.left<20 else GOLD,115,HORIZONTAL_ALIGNMENT_RIGHT)
+			text(name_,47,93,24)
+			text(B.ZONES[dest.area]+"  •  "+dest.address if o.picked else B.ZONES[shop.area]+"  •  "+o.type,48,120,15,SOFT)
+			text(o.item,48,148,16,WHITE,250)
+			if g.mode=="drive":text(meters(g.distance),266,148,16,tint,122,HORIZONTAL_ALIGNMENT_RIGHT)
+			panel(47,160,340,4,EDGE,2)
+			panel(47,160,340*clampf(o.left/o.total,0.001,1),4,tint,2)
+			if g.mode=="drive":
+				if g.arrived():
+					button("walk","Бараа хүргэх" if o.picked else "Лангуунд очих",457,586,366,57,"E  •  Буух")
+				else:
+					var v=g.target()
+					for point in g.nav:
+						if point.distance_to(g.pos)>13:
+							v=point
+							break
+					var d=v-g.pos
+					var a=wrapf(atan2(d.x,-d.y)-g.yaw,-PI,PI)
+					var label="Буцаж эргэ" if abs(a)>2.45 else "Чигээрээ" if abs(a)<0.55 else "Баруун" if a>0 else "Зүүн"
+					chip(515,27,250,label+"   "+meters(d.length()),tint)
+				var row=0
+				for other in s.queue:
+					if other==o:continue
+					chip(27,187+row*48,328,"№%d   %s   %s"%[other.code,other.item,fmt_time(other.left)],GOLD)
+					row+=1
+			else:
+				var instruction="W  •  Лангуу руу ойртоорой"
+				if o.picked:instruction="A / D  •  "+B.NAMES[o.person]+" руу очно уу"
+				if shift.focus_index>=0:button("exchange","Хүлээлгэж өгөх" if o.picked else "Бараагаа шалгах",462,560,356,56,"E")
+				else:chip(399,560,482,instruction,GOLD)
+				chip(399,632,482,"WASD  Алхах      •      F  Унаандаа буцах",WHITE)
+		else:
+			button("board","Захиалга сонгох",27,27,345,59,"Q")
+		chip(1017,26,236,money(g.data.money),GOLD)
+		chip(1017,78,236,B.ZONES[B.zone(g.pos)],WHITE)
+		if g.mode=="walk":return
+		mapbox(Vector2(148,557),216,false)
+		panel(1006,587,246,80)
+		text("%03d"%roundi(abs(g.speed)*3.6),1024,643,38,WHITE,-1,HORIZONTAL_ALIGNMENT_LEFT,DISPLAY)
+		text("км/ц",1170,640,17,MINT)
+		text(D.SKY[g.sky]+"  /  "+D.RIDES[g.active_car],1010,573,15,WHITE,237,HORIZONTAL_ALIGNMENT_RIGHT)
+		panel(280,669,726,36,INK,10)
+		text("WASD  Жолоо    •    E  Буух    •    Q  Захиалга    •    Tab  Солих    •    M  Зураг    •    Esc  Цэс",281,694,14,WHITE,725,HORIZONTAL_ALIGNMENT_CENTER)
+		return
+	draw_rect(Rect2(0,0,1280,720),Color("061327a1"))
+	match g.mode:
+		"board":board(book)
+		"desk":office(book)
+		"counter":
+			panel(276,161,728,415,INK,24,true)
+			text(book.stores[o.store].name,320,221,31)
+			text("АВАХ   /   №%d    •    %s"%[o.code,o.item],320,269,20,HOT)
+			text(fmt_time(o.left),812,221,22,GOLD,135,HORIZONTAL_ALIGNMENT_RIGHT)
+			for i in 3:
+				var code=o.code if i==o.slot else 1000+(o.code+i*101+91)%9000
+				var item=B.STORES[book.stores[o.store].kind][2]
+				var label=o.item if i==o.slot else item[(item.find(o.item.trim_suffix(" × 12"))+posmod(i-o.slot,3))%4]+(" × 12" if o.type=="Бөөн ачаа" else "")
+				button("bag"+str(i),label,321,296+68*i,638,56,"№%d"%code,19)
+			text("Дугаар, барааг шалгаад Enter дар.  Алдаа бүр −8 сек.",321,539,16,SOFT)
+		"summary":
+			var r=book.report
+			title("Хүргэлт амжилттай" if r.success else r.reason,"ЭЭЛЖ %02d    /    %d ИЛГЭЭМЖ    /    №%d"%[r.day,r.done,r.order.code])
+			text("+ "+money(r.pay),345,250,42,MINT if r.success else HOT)
+			text(r.order.item+"   •   "+B.NAMES[r.order.person],345,289,20)
+			var rows=[["Хөлс",money(r.order.fee if r.success else 0)],["Хурд ба дарааллын нэмэгдэл",money(r.tip)],["Бүс ба ээлжийн урамшуулал",money(r.bonus)],["Ажилтны орлого",money(r.staff)],["Ачааны гэмтэл","− "+money(r.loss)],["Ээлжийн нийт орлого",money(r.daily)]]
+			for i in rows.size():
+				text(rows[i][0],345,336+31*i,16,SOFT)
+				text(rows[i][1],690,336+31*i,16,WHITE,239,HORIZONTAL_ALIGNMENT_RIGHT)
+			text("Үнэлгээ   %d / 5     •     Дараалсан амжилт   %d"%[r.stars,s.combo],345,533,16,GOLD)
+			button("board" if s.queue.is_empty() else "continue","Дараагийн захиалга" if s.queue.is_empty() else "Дараагийн цэг",345,568,315,53)
+			button("desk","Тайлан ба бизнес",674,568,255,53)
+		"map":
+			panel(35,27,1210,666,INK,20)
+			text("Улаанбаатар",74,106,32)
+			text("9 БҮС    /    81 САЛБАР    /    324 ХАЯГ",77,150,15,HOT)
+			text("Байршил   •   "+B.ZONES[B.zone(g.pos)],77,212,19,SOFT)
+			if not o.is_empty():
+				text(book.stores[o.store].name,75,300,23,HOT)
+				text(B.ZONES[book.stores[o.store].area],75,337,16,SOFT)
+				text(B.NAMES[o.person]+"   /   "+B.ZONES[book.homes[o.dest].area],75,404,21,MINT)
+				text(book.homes[o.dest].address,75,442,17,WHITE)
+				text("Дараагийн цэг    "+meters(g.distance),75,516,17,GOLD)
+			button("continue","Буцах",74,580,393,53,"M")
+			mapbox(Vector2(861,359),630,true)
+		"pause":
+			title("Түр зогссон","ХҮРГЭЛТ    /    "+B.ZONES[B.zone(g.pos)])
+			for i in 6:
+				button(["continue","board","desk","settings","help","home"][i],["Үргэлжлүүлэх","Захиалгууд","Тайлан ба бизнес","Тохиргоо","Удирдлага","Хадгалаад гарах"][i],345,207+i*61,590)
+			text("Түр зогсоосон үед хугацаа хасагдахгүй.",345,613,16,SOFT)
+		"cancel":
+			title("Захиалгаа цуцлах уу?")
+			paragraph("№%d  •  %s\nХөлс авахгүй. Дараалсан амжилт тасарна."%[o.code,o.item],350,270,570,20)
+			button("board","Буцах",345,429,588)
+			button("drop","Цуцлах",345,500,588)
+
+func board(book):
+	var s=book.s
+	panel(37,28,1206,664,INK,23,true)
+	text("Хүргэлтийн захиалга",73,91,32)
+	text("ЭЭЛЖ %02d  /  ХҮРГЭСЭН  %d / 6   •   "%[s.shift,s.done]+B.LEVELS[book.level()],75,127,14,SOFT)
+	text(money(g.data.money),904,88,24,GOLD,295,HORIZONTAL_ALIGNMENT_RIGHT)
+	draw_line(Vector2(74,146),Vector2(1200,146),EDGE,1.3)
+	text("ШИНЭ ЗАХИАЛГА",75,179,15,HOT)
+	text("ЗАМ     /     ХУГАЦАА     /     ХӨЛС",521,179,13,SOFT)
+	for i in book.offers.size():
+		var o=book.offers[i]
+		var shop=book.stores[o.store]
+		var dest=book.homes[o.dest]
+		var y=195+i*74
+		var selected=g.selection==buttons.size()
+		panel(74,y,708,66,Color("233852") if selected else Color("16253b"),11,true)
+		panel(74,y+7,5,52,HOT if selected else Color(B.STORES[shop.kind][1]),3)
+		text(shop.name,94,y+26,16,WHITE,185)
+		var font_size=16
+		while font_size>12 and FACE.get_string_size(o.item,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x>203:
+			font_size-=1
+		text(o.item,283,y+26,font_size,SOFT,203)
+		text(B.ZONES[shop.area]+"   →   "+B.ZONES[dest.area]+"    •    "+o.type,94,y+51,14,MINT if selected else SOFT,389)
+		text(meters(o.m),493,y+40,15,WHITE)
+		text(fmt_time(o.total),580,y+40,16,SOFT)
+		text(money(o.fee),642,y+40,17,HOT if selected else GOLD,123,HORIZONTAL_ALIGNMENT_RIGHT)
+		buttons.append([Rect2(74,y,708,66),"offer"+str(i)])
+	text("МИНИЙ АЧАА      %d / %d"%[s.queue.size(),book.capacity(g.active_car)],817,179,15,MINT)
+	if s.queue.is_empty():
+		paragraph("Хөлс, зам, хугацааг харж захиалгаа сонгоно уу. Улбар шар сум таныг авах цэг рүү хөтөлнө.",818,233,354,18)
+		paragraph("Цэг дээр E дарж бууна. Зөв бараагаа сонгоод эзний нэр, дугаарыг тулгаж өгнө.",818,358,356,17,SOFT)
+	else:
+		for i in s.queue.size():
+			var o=s.queue[i]
+			button("track"+str(i),"№%d   %s"%[o.code,o.item],815,192+i*55,382,48,fmt_time(o.left),15)
+		button("cancel","Одоогийн захиалгыг цуцлах",815,422,382,40,"",15)
+	button("desk","Тайлан ба бизнес",815,487,382,49)
+	button("board","Шинэ санал харах",815,546,382,49)
+	button("continue","Замд буцах",815,605,382,49,"Q")
+	text("Enter   Сонгох     •     Tab   Чиглэл солих     •     Хоцорвол захиалга цуцлагдана.",76,660,14,SOFT)
+
+func office(book):
+	var s=book.s
+	panel(65,49,1150,622,INK,23,true)
+	text("Миний хүргэлт",108,115,32)
+	text(money(g.data.money),844,113,24,GOLD,327,HORIZONTAL_ALIGNMENT_RIGHT)
+	text(B.LEVELS[book.level()]+"    •    Ээлж %02d"%s.shift,109,159,17,HOT)
+	var score="%.1f / 5"%(float(s.score)/s.success) if s.success else "—"
+	var rows=[["Амжилттай",str(s.success)],["Цуцлагдсан",str(s.failed)],["Дундаж үнэлгээ",score],["Хамгийн урт цуврал",str(s.best)],["Туулсан зам","%.2f км"%s.km],["Хүргэсэн бүс","%d / 9"%s.zones.size()],["Нийт орлого",money(s.earned)]]
+	for i in rows.size():
+		text(rows[i][0],110,212+i*39,17,SOFT)
+		text(rows[i][1],338,212+i*39,18,WHITE,166,HORIZONTAL_ALIGNMENT_RIGHT)
+	paragraph("6 хүргэлт тутамд 12,000 ₮. Есөн бүсэд хүргэвэл нэг удаа 30,000 ₮ нэмнэ.",110,510,390,16,GOLD)
+	for i in 5:
+		var up=B.UPGRADES[i]
+		var price=money(up[1]) if s.up[i]<(3 if i==4 else 1) else "Авсан"
+		button("equip"+str(i),up[0]+("  %d/3"%s.up[4] if i==4 else ""),552,152+88*i,617,49,price)
+		text(up[2],560,225+88*i,15,SOFT)
+	button("board","Захиалгууд",108,587,391,51)
+	button("continue","Замд буцах",553,593,615,45)

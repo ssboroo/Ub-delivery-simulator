@@ -9,13 +9,15 @@ var asphalt = StandardMaterial3D.new()
 var signals = [[],[]]
 var light_phase = -1
 var time = 0.0
+var clearings=[]
+var outer=preload("res://outskirts.gd").new()
 
 const SHOPS = ["ЦАЙНЫ ГАЗАР","ХАЛУУН БУУЗ","НОМ","ЗООГИЙН ГАЗАР","ӨГЛӨӨ КОФЕ","ХҮНС","ЭМИЙН САН","ТАЛХ • СҮҮ","ХОТЫН РАДИО","ТҮЦ"]
 
 func choose(list):
 	return list[rng.randi_range(0,list.size()-1)]
 
-func build():
+func build(book):
 	rng.seed = 72893
 	var light = WorldEnvironment.new()
 	add_child(light)
@@ -36,7 +38,7 @@ func build():
 	sun.shadow_normal_bias = 0.75
 	var ground = MeshInstance3D.new()
 	ground.mesh = PlaneMesh.new()
-	ground.mesh.size = Vector2(940,940)
+	ground.mesh.size = Vector2(4600,4600)
 	ground.material_override = asphalt
 	asphalt.albedo_color = Color("40495b")
 	var noise = FastNoiseLite.new()
@@ -49,25 +51,14 @@ func build():
 			grain.set_pixel(x,y,Color(grey,grey,grey))
 	grain.generate_mipmaps()
 	asphalt.albedo_texture=ImageTexture.create_from_image(grain)
-	asphalt.uv1_scale=Vector3(114,114,1)
+	asphalt.uv1_scale=Vector3(558,558,1)
 	add_child(ground)
-	for a in 64:
-		var angle = a*TAU/64
-		part(cos(angle)*473,-36,sin(angle)*473,244,rng.randf_range(125,206),239,"486480","leaf",1)
-	for i in range(-300,301,100):
-		for j in range(-300,300,100):
-			for s in [-1,1]:
-				for pair in [[0.14,0.105,"efc549"],[8.72,0.2,"eeebdb"]]:
-					part(i+s*pair[0],0.014,j+50,pair[1],0.019,74,pair[2])
-					part(j+50,0.014,i+s*pair[0],74,0.019,pair[1],pair[2])
-				for k in range(17,88,8):
-					part(i+s*4.5,0.014,j+k,0.17,0.02,3.6,"faf1de")
-					part(j+k,0.014,i+s*4.5,3.6,0.02,0.17,"faf1de")
-			for k in range(-6,7):
-				for off in [11,89]:
-					part(i+k*1.3,0.014,j+off,0.65,0.02,3.2,"e6e6df")
-					part(j+off,0.014,i+k*1.3,3.2,0.02,0.65,"e6e6df")
-	finish(self)
+	add_child(outer)
+	outer.create(book)
+	for site in book.stores+book.homes:
+		if max(abs(site.p.x),abs(site.p.y))<400:
+			clearings.append(site.p-book.normal(site.p)*6.5)
+
 	for x in range(-350,351,100):
 		for z in range(-350,351,100):
 			block(x,z)
@@ -93,9 +84,15 @@ func set_sky(idx):
 	sun.light_color = Color(["ffdda2","fff2da","cedce9","ffae70","abbffe"][idx])
 	sun.light_energy = [0.74,0.8,0.34,0.81,0.22][idx]
 	asphalt.roughness = 0.28 if idx==2 else 0.88
-	
+
+
+func reserved(x,z):
+	for site in clearings:
+		if Vector2(x,z).distance_squared_to(site)<58:return true
+	return false
 
 func tree(x,z):
+	if reserved(x,z):return
 	var h = rng.randf_range(4.0,7.0)
 	part(x,1.65,z,0.35,3.2,0.35,"614e46","cyl")
 	var hue = choose(["5f9944","8fb94d","d19838","459263","589257"])
@@ -133,6 +130,7 @@ func block(x,z):
 			tree(x+n,z+s*37)
 			if x!=-50 or z!=50: tree(x+s*37,z+n)
 		for n in [-22,22]:
+			if reserved(x+s*39,z+n):continue
 			part(x+s*39,3.75,z+n,0.145,7.5,0.145,"354051")
 			part(x+s*40.6,7.48,z+n,3.32,0.14,0.18,"354051")
 			part(x+s*42,7.34,z+n,1.45,0.18,0.55,"fff1b4","box",1)
@@ -218,7 +216,7 @@ func plaza():
 	part(-43.24,9.99,49.22,0.49,0.54,3.12,bronze)
 	part(-44,5.9,52.92,0.57,3.52,0.85,bronze,"leaf")
 
-func move_cars(dt,p):
+func move_cars(dt,p,wide=false):
 	time+=dt
 	var phase = int(time/7.0)%2
 	if phase!=light_phase:
@@ -233,12 +231,20 @@ func move_cars(dt,p):
 	var hit = false
 	for a in traffic:
 		var dist = -wrapf(a[4],-50.0,50.0)*a[2]
-		var wait_light = (0 if a[1] else 1)!=phase and dist>=13 and dist<16 and abs(a[4])<286
+		var wait_light = (0 if a[1] else 1)!=phase and dist>=13 and dist<16 and (wide or abs(a[4])<286)
 		if not wait_light:
-			a[4] = wrapf(a[4]+a[2]*a[5]*dt,-307.0,307.0)
-		var v = Vector2(a[3],a[4]) if a[1] else Vector2(a[4],a[3])
+			a[4] += a[2]*a[5]*dt
+		if wide:
+			var offset=p.y if a[1] else p.x
+			a[4]=wrapf(a[4]-offset,-306.0,306.0)+offset
+		else: a[4]=wrapf(a[4],-307.0,307.0)
+		var lane=a[3]
+		if wide:
+			var side=p.x if a[1] else p.y
+			lane=side+wrapf(lane-side,-350,350)
+		var v = Vector2(lane,a[4]) if a[1] else Vector2(a[4],lane)
 		a[0].position = Vector3(v.x,0,v.y)
-		a[0].visible = v.distance_squared_to(p)<24000
+		a[0].visible = v.distance_squared_to(p)<24000 and max(abs(v.x),abs(v.y))<1806
 		var diff = (v-p).abs()
 		if diff.x<(1.52 if a[1] else 2.5) and diff.y<(2.5 if a[1] else 1.52):
 			hit = true

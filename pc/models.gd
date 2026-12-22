@@ -195,8 +195,47 @@ func customer(idx):
 			part(0,1.67,0.238,0.084,0.016,0.016,pants)
 	part(0,1.596,0.218,0.047,0.052,0.039,skin,"ball")
 	part(0,1.528,0.198,0.089,0.019,0.018,"9b493f","ball")
+	finish(person)
+	var parcel=Node3D.new()
+	parcel.name="Package"
+	person.add_child(parcel)
 	part(0,1.021,0.371,0.566,0.294,0.365,"ce9056")
 	part(0,1.162,0.371,0.585,0.04,0.377,"ebb374")
 	part(0,1.043,0.371,0.132,0.288,0.389,"ffdc9b")
-	finish(person)
+	finish(parcel)
 	return person
+
+func delivery_van():
+	var van=Node3D.new()
+	add_child(van)
+	var dark="19283b"
+	var orange="ff691d"
+	var white="f6f1e7"
+	part(0,0.58,0,2.14,0.38,5.42,dark)
+	part(0,0.99,-1.64,2.10,0.85,2.13,orange)
+	part(0,1.68,-1.39,2,0.86,1.45,"1e374b","box",2)
+	part(0,2.17,-1.39,2.1,0.16,1.59,orange)
+	part(0,1.39,-2.38,2.06,0.17,0.68,orange)
+	part(0,1.79,0.99,2.19,2.33,3.6,white)
+	part(0,1.11,0.99,2.21,0.72,3.62,orange)
+	part(0,2.97,0.99,2.25,0.11,3.7,dark)
+	part(0,1.59,2.818,0.042,2.56,0.049,dark)
+	part(0,0.56,2.84,2.23,0.19,0.22,dark)
+	part(0,0.8,2.84,0.63,0.183,0.04,white)
+	part(0,0.88,-2.71,0.96,0.37,0.05,dark)
+	sign3(van,"8830 УБ",Vector3(0,0.8,2.868),0,0.12,Color(dark))
+	sign3(van,"UB",Vector3(-0.474,2.24,2.81),0,0.5,Color(dark))
+	sign3(van,"EXPRESS",Vector3(0.49,2.23,2.81),0,0.158,Color(dark))
+	for s in [-1,1]:
+		part(s*0.98,1.66,-2.06,0.095,1,0.1,orange)
+		part(s*1.17,1.67,-1.88,0.34,0.21,0.17,dark)
+		part(s*1.07,1.26,2.81,0.134,0.63,0.077,"fa3828","box",1)
+		part(s*0.79,1.07,-2.73,0.41,0.28,0.06,"ffecc4","box",1)
+		part(s*0.3,1.5,2.84,0.35,0.076,0.095,dark)
+		sign3(van,"UB DELIVERY",Vector3(1.11*s,2.18,0.97),s*PI/2,0.392,Color(dark))
+		for z in [-1.85,1.85]:
+			for spec in [[0.89,1.01,"111d2b"],[0.53,1.04,"b7d7da"],[0.25,1.061,dark]]:
+				var basis_=Basis(Vector3.FORWARD,PI/2).scaled_local(Vector3(spec[0],0.34,spec[0]))
+				batch("cyl",spec[2],Transform3D(basis_,Vector3(s*spec[1],0.455,z)))
+	finish(van)
+	return van
