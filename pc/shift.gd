@@ -6,6 +6,7 @@ var g
 var running=false
 var meet=Node3D.new()
 var guests=[]
+var visitors=[null,null,null]
 var signs=[]
 var entrance=Node3D.new()
 var plaque
@@ -35,13 +36,29 @@ func setup(main):
 	ticket.rotation.x=-PI/2
 	meet.add_child(entrance)
 	var city=g.city
-	city.part(0,1.94,-2.8,9.1,3.87,1.1,"456782")
-	city.part(0,1.59,-2.18,2.5,3.18,0.18,"172d43")
-	city.part(0,3.82,-2.18,9.4,1.02,0.44,"193451")
-	city.part(0,3.2,-1.82,9.4,0.13,1.16,"b5c4d9")
-	for i in [-3.04,3.04]:
-		city.part(i,1.8,-2.17,2,1.52,0.1,"f6d4a1","box",1)
-		city.part(i,1.8,-2.08,0.1,1.52,0.1,"21324a")
+	city.part(0,1.94,-2.8,10.1,3.87,1.1,"725849")
+	for i in 52:city.part(i*0.192-4.91,1.74,-2.219,0.178,3.44,0.098,"966b4f" if i%3 else "a4795d")
+	city.part(0,1.57,-2.153,2.731,3.14,0.221,"202129")
+	city.part(0,3.82,-2.18,10.2,1.02,0.44,"233448")
+	city.part(0,3.2,-1.82,10.42,0.18,1.812,"373e47")
+	city.part(0,3.086,-1.153,9.963,0.031,0.08,"ffe6c1","box",1)
+	city.part(0,0.111,-1.93,3.34,0.222,1.094,"817d77")
+	for s in [-1,1]:
+		city.part(s*0.622,1.562,-2.012,1.19,2.661,0.096,"233748","box",2)
+		city.part(s*0.18,1.319,-1.889,0.036,0.714,0.057,"b3aa98","box",4)
+		for y in [0.99,1.66]:city.part(s*0.18,y,-1.956,0.04,0.04,0.17,"b3aa98","box",4)
+		city.part(s*3.13,1.704,-2.12,2.378,2.618,0.185,"242b37")
+		for j in [-1,1]:
+			for k in [-1,1]:
+				city.part(s*3.13+j*0.558,1.704+k*0.614,-1.99,1.029,1.14,0.088,"fce6ba","box",5)
+		city.part(s*3.13,0.404,-1.939,2.552,0.119,0.435,"b7aaa0")
+		city.part(1.687*s,2.426,-2.034,0.178,0.532,0.19,"ffdb9d","box",1)
+		for y in [2.14,2.735]:city.part(1.687*s,y,-2.041,0.194,0.085,0.218,"2b3541")
+		city.part(s*4.399,0.33,-1.357,0.704,0.66,0.712,"525357","cyl")
+		for j in 6:city.part(s*4.399+0.131*cos(j),0.941+j*0.079,-1.357+0.131*sin(j),0.529,0.757,0.528,"537441","leaf")
+	city.part(1.681,1.384,-2.05,0.267,0.482,0.193,"18222d")
+	city.part(1.681,1.51,-1.943,0.211,0.119,0.025,"7bcbbf","box",1)
+	for j in 9:city.part(1.611+(j%3)*0.072,1.388-floori(j/3.0)*0.062,-1.945,0.049,0.043,0.022,"a0afaf")
 	city.finish(entrance)
 	plaque=city.sign3(entrance,"",Vector3(0,3.81,-1.94),0,0.48)
 	for i in 3:
@@ -49,7 +66,7 @@ func setup(main):
 		meet.add_child(actor)
 		actor.position=Vector3(2.55*(i-1),0,0)
 		guests.append(actor)
-		var label=city.sign3(actor,"",Vector3(0,2.4,0),0,0.215)
+		var label=city.sign3(actor,"",Vector3(0,2.13,0),0,0.178)
 		label.outline_size=18
 		label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 		signs.append(label)
@@ -121,11 +138,14 @@ func location(t):
 		var skin=n%8 if o.picked else book.stores[o.store].kind%8
 		var npc=g.clients[skin].duplicate()
 		root.add_child(npc)
+		visitors[i]=npc
 		npc.position=Vector3.ZERO
 		npc.rotation=Vector3.ZERO
 		npc.visible=true
 		npc.get_node("Package").visible=not o.picked
-		signs[i].visible=true
+		for arm in ["LeftArm","RightArm"]:
+			npc.get_node(arm).rotation.x=1.22 if o.picked else 0.0
+		signs[i].visible=o.picked
 		signs[i].text=(Book.NAMES[n]+"  •  "+str(o.code if o.owner==i else 1000+(o.code+257*i+41)%9000)) if o.picked else "Захиалга авах"
 		signs[i].modulate=Color("fff4ce")
 
@@ -137,17 +157,35 @@ func walk():
 	g.change("walk")
 	walk_view()
 
+func pose_guests():
+	for i in 3:
+		if not guests[i].visible:continue
+		var actor=visitors[i]
+		var head=actor.get_node("Face")
+		var angle=atan2(foot.x-guests[i].position.x,foot.y)
+		actor.rotation.y=clampf(angle*0.53,-0.53,0.53)
+		head.rotation.y=clampf(angle*0.47,-0.55,0.55)
+		head.rotation.x=0.043+0.043*sin(g.timer*2.2+i)
+		if actor.get_node("Package").visible:continue
+		var reach=1.0-smoothstep(1.92,2.56,foot.y) if focus_index==i else 0.0
+		for arm in ["LeftArm","RightArm"]:
+			var joint=actor.get_node(arm)
+			joint.rotation.x=(1.25+0.055*sin(g.timer*2.1+i+joint.position.x))*(1.0-reach)
+			joint.rotation.z=-sign(joint.position.x)*0.076*(1.0-reach)
+
 func walk_view():
+	pose_guests()
 	var at=meet.to_global(Vector3(foot.x,1.57,foot.y))
 	var dir=meet.global_transform.basis.z
 	g.camera.position=at
 	parcel.visible=book.current().picked
 	if parcel.visible:
+		parcel.scale=Vector3.ONE
 		parcel.rotation.y=meet.rotation.y
 		parcel.position=at-dir*0.78-Vector3.UP*0.63
 		ticket.text="UB  •  "+str(book.current().code)
-	g.camera.fov=77
-	g.camera.look_at(at-dir*4+Vector3.UP*0.26)
+	g.camera.fov=69 if parcel.visible else 72
+	g.camera.look_at(at-dir*4+Vector3.UP*0.11)
 	g.client_light.visible=true
 	g.client_light.position=at+Vector3.UP*0.55
 	for model in g.models:model.visible=false
@@ -173,6 +211,7 @@ func cycle():
 func hand_view(dt):
 	hand_time+=dt
 	var t=clampf(hand_time/0.75,0,1)
+	parcel.scale=Vector3.ONE*lerpf(1.0,0.74,t)
 	parcel.position=hand_from.lerp(hand_to,smoothstep(0.0,1.0,t))+Vector3.UP*0.18*sin(PI*t)
 	g.camera.look_at(hand_to+Vector3.UP*0.39)
 	if hand_time>=1.35:
@@ -245,7 +284,10 @@ func complete(i,success,why=""):
 		for sign_label in signs:sign_label.visible=false
 		hand_time=0
 		hand_from=parcel.position
-		hand_to=guests[focus_index].to_global(Vector3(0,1.02,0.38))
+		var owner=visitors[focus_index]
+		hand_to=owner.to_global(Vector3(0,1.069,0.337))
+		owner.get_node("LeftArm").rotation.x=0
+		owner.get_node("RightArm").rotation.x=0
 		parcel.visible=true
 	g.data.money+=book.finish(i,success,why)
 	g.speed=0

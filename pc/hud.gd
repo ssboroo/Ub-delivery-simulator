@@ -133,7 +133,7 @@ func menu():
 		button("exit","Гарах",278,606,194,42,"",15)
 	else: button("exit","Гарах",72,606,400,42,"",15)
 	text("Сум  /  Enter     •     F11  Бүтэн дэлгэц",74,691,14,SOFT)
-	text("UB  /  SIM  2.0",998,677,18,WHITE,208,HORIZONTAL_ALIGNMENT_RIGHT,DISPLAY)
+	text("UB  /  SIM  3.0",998,677,18,WHITE,208,HORIZONTAL_ALIGNMENT_RIGHT,DISPLAY)
 	for i in 27:
 		var h=4+abs(sin(g.timer*2+i*0.76))*13
 		draw_rect(Rect2(1046+6*i,648-h,3,h),HOT)

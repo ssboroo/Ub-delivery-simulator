@@ -9,7 +9,33 @@ func check(ok,msg):
 		push_error(msg)
 		failures+=1
 
+func visuals(g):
+	for i in g.models.size():
+		var body=g.models[i]
+		var count=0
+		g.city.animate_wheels(body,9.0,1,0.025)
+		for axle in body.get_children():
+			if not axle.has_node("Wheel"):continue
+			var wheel=axle.get_node("Wheel")
+			check(wheel.rotation.x<0.0,"Wheel failed to spin")
+			check((axle.rotation.y<0.0)==(axle.position.z<0.0),"Unexpected steering axle")
+			count+=1
+		check(count==(2 if i<2 else 4),"Incorrect wheel count")
+	for actor in g.clients:
+		for piece in ["Face","Package","LeftArm","RightArm"]:
+			check(actor.has_node(piece),"Actor missing "+piece)
+	for i in 5:
+		g.sky=i
+		g.city.set_sky(i)
+		g.mode="drive"
+		g.show_car(0.0)
+		check(g.beam.visible==(i>=2),"Incorrect headlight state")
+		check(g.city.asphalt.get_shader_parameter("rain")==float(i==2),"Incorrect road material")
+	g.home()
+	print("Model QA: wheels, steering, characters, headlights and wet road. Failures: ",failures)
+
 func run(g):
+	visuals(g)
 	for a in D.POINTS:
 		for b in D.POINTS:
 			var path=Nav.path(a,b)

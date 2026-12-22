@@ -15,6 +15,7 @@ var models = []
 var clients=[]
 var client_id=0
 var client_light=OmniLight3D.new()
+var beam=SpotLight3D.new()
 var face=Vector3.FORWARD
 var arrows = []
 var beacon = Node3D.new()
@@ -71,6 +72,14 @@ func _ready():
 	for i in 8: clients.append(city.customer(i))
 	make_guidance()
 	shift.setup(self)
+	add_child(beam)
+	beam.visible=false
+	beam.light_color=Color("fff0cc")
+	beam.spot_range=31.0
+	beam.spot_angle=32.0
+	beam.spot_attenuation=1.36
+	beam.spot_angle_attenuation=1.69
+	beam.shadow_enabled=false
 	add_child(client_light)
 	client_light.light_color=Color("ffdfba")
 	client_light.omni_range=3.5
@@ -475,6 +484,8 @@ func _process(dt):
 	hud.queue_redraw()
 
 func show_car(dt):
+	beam.visible=sky>=2 and mode=="drive"
+	if not beam.visible:city.asphalt.set_shader_parameter("headlamp",Vector4.ZERO)
 	if shift.running and mode=="handover":
 		shift.hand_view(dt)
 		return
@@ -486,9 +497,15 @@ func show_car(dt):
 	var menu = mode in ["home","garage","reset"] or (mode in ["settings","help"] and previous=="home")
 	for i in models.size(): models[i].visible=i==active_car
 	var car = models[active_car]
+	if not menu:city.animate_wheels(car,speed,steer,dt)
 	var p = Vector3(pos.x,0,pos.y)
 	car.position=p
 	car.rotation.y=-yaw
+	if beam.visible:
+		beam.light_energy=3.7 if sky==4 else 1.87
+		beam.rotation=Vector3(-0.133,-yaw,0)
+		beam.position=p+Vector3.UP*1.24+Vector3(sin(yaw),0,-cos(yaw))*[1.01,1.01,2.28,2.85][active_car]
+		city.asphalt.set_shader_parameter("headlamp",Vector4(beam.position.x,beam.position.z,sin(yaw),-cos(yaw)))
 	var lean = -steer*minf(abs(speed)*0.02,0.18) if active_car<2 and not menu else 0.0
 	car.rotation.z=lerp(car.rotation.z,lean,minf(1,dt*8))
 	var dir=Vector3(sin(yaw),0,-cos(yaw))
@@ -501,7 +518,7 @@ func show_car(dt):
 		camera.rotate_y(0.306)
 	elif mode=="talk":
 		var actor = clients[client_id]
-		var focus = actor.position+Vector3.UP*1.23
+		var focus = actor.position+Vector3.UP*1.29
 		client_light.position=focus+face*1.5+Vector3.UP
 		camera.position=focus+face*2.87+Vector3.UP*0.35+face.cross(Vector3.UP)*(0.58+0.18*sin(timer*0.73))
 		camera.fov=39
